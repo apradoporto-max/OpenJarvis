@@ -26,6 +26,43 @@ _SECTION_PROMPTS = {
 }
 
 
+_SECTION_PROMPTS_PT = {
+    "messages": "MENSAGENS — Priorize e-mails e tarefas que exigem ação.",
+    "calendar": "AGENDA — Cubra apenas os próximos compromissos fornecidos.",
+    "health": "SAÚDE — Descreva só tendências comprovadas; omita números brutos.",
+    "world": "MUNDO — Resuma apenas os itens fornecidos.",
+    "music": "MÚSICA — Resuma apenas o que foi ouvido, conforme os dados.",
+}
+
+_WEEKDAYS_PT = (
+    "segunda-feira",
+    "terça-feira",
+    "quarta-feira",
+    "quinta-feira",
+    "sexta-feira",
+    "sábado",
+    "domingo",
+)
+_MONTHS_PT = (
+    "janeiro",
+    "fevereiro",
+    "março",
+    "abril",
+    "maio",
+    "junho",
+    "julho",
+    "agosto",
+    "setembro",
+    "outubro",
+    "novembro",
+    "dezembro",
+)
+
+
+def _is_portuguese(language: str) -> bool:
+    return str(language or "").strip().lower().startswith("pt")
+
+
 def _load_persona(persona_name: str) -> str:
     """Load a persona prompt file by name."""
     search_paths = [
@@ -57,11 +94,17 @@ class MorningDigestAgent(ToolUsingAgent):
         self._tts_backend = kwargs.pop("tts_backend", "cartesia")
         self._digest_store_path = kwargs.pop("digest_store_path", "")
         self._honorific = kwargs.pop("honorific", "sir")
+        self._language = kwargs.pop("language", "en")
         super().__init__(*args, **kwargs)
 
     def _build_system_prompt(self) -> str:
         """Assemble the system prompt from persona + briefing structure."""
-        persona_text = _load_persona(self._persona)
+        persona_name = self._persona
+        if _is_portuguese(getattr(self, "_language", "en")):
+            # Prefer the Portuguese variant (e.g. jarvis_pt.md) when it exists.
+            if _load_persona(f"{persona_name}_pt"):
+                persona_name = f"{persona_name}_pt"
+        persona_text = _load_persona(persona_name)
         now = datetime.now()
         honorific = getattr(self, "_honorific", "sir")
         sections = dict.fromkeys(
@@ -69,6 +112,14 @@ class MorningDigestAgent(ToolUsingAgent):
             for section in self._sections
             if str(section).strip()
         )
+        if _is_portuguese(getattr(self, "_language", "en")):
+            section_block = "\n".join(
+                f"- {_SECTION_PROMPTS_PT.get(section, section.upper())}"
+                for section in sections
+            )
+            return self._build_system_prompt_pt(
+                persona_text, now, honorific, section_block
+            )
         section_block = "\n".join(
             f"- {_SECTION_PROMPTS.get(section, section.upper())}"
             for section in sections
@@ -95,6 +146,37 @@ class MorningDigestAgent(ToolUsingAgent):
             "- Acknowledge every source that returned data, even briefly.\n"
             "- No markdown, emojis, bullets, or headers.\n"
             "- STRICT LIMIT: 200 words. Be concise."
+        )
+
+    def _build_system_prompt_pt(
+        self, persona_text: str, now: datetime, honorific: str, section_block: str
+    ) -> str:
+        """Portuguese (Brazil) version of the briefing prompt."""
+        date_text = (
+            f"{_WEEKDAYS_PT[now.weekday()]}, {now.day} de "
+            f"{_MONTHS_PT[now.month - 1]} de {now.year}"
+        )
+        return (
+            f"{persona_text}\n\n"
+            f"Hoje é {date_text}. São {now.strftime('%H:%M')} em {self._timezone}.\n"
+            f"Trate o usuário por: {honorific}\n\n"
+            "Você recebe dados estruturados dos serviços conectados do usuário. "
+            "Os dados JÁ foram coletados e aparecem na mensagem do usuário. "
+            "Você NÃO busca nada por conta própria.\n\n"
+            "Escreva um briefing falado e conciso, em português do Brasil, em "
+            "ordem decrescente de importância. Cubra apenas as seções abaixo e "
+            "somente quando os dados as sustentarem. Omita em silêncio o que "
+            "estiver ausente.\n\n"
+            f"SEÇÕES CONFIGURADAS:\n{section_block or '- Nenhuma'}\n\n"
+            "Abra brevemente com o tratamento e termine após o último item. "
+            "Não faça ofertas de ajuda nem comentários pessoais.\n\n"
+            "REGRAS ABSOLUTAS (violações são inaceitáveis):\n"
+            "- SOMENTE fatos presentes nos dados. Nada inventado.\n"
+            "- NUNCA mencione fontes desconectadas ou indisponíveis.\n"
+            "- NUNCA invente contexto pessoal nem sugira ações.\n"
+            "- Mencione toda fonte que trouxe dados, mesmo que brevemente.\n"
+            "- Sem markdown, emojis, listas ou títulos.\n"
+            "- LIMITE RÍGIDO: 200 palavras. Seja conciso."
         )
 
     def _resolve_sources(self) -> List[str]:
