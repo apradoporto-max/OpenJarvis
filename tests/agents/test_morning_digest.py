@@ -81,3 +81,35 @@ def test_load_persona():
     # Nonexistent persona returns empty string
     result = _load_persona("nonexistent_persona_xyz")
     assert result == ""
+
+
+def test_portuguese_prompt_uses_pt_persona_and_date(tmp_path):
+    from openjarvis.agents.morning_digest import MorningDigestAgent
+
+    agent = MorningDigestAgent(
+        MagicMock(),
+        "test-model",
+        tools=[],
+        persona="jarvis",
+        language="pt",
+        honorific="Antônio",
+        sections=["messages", "calendar"],
+        digest_store_path=str(tmp_path / "digest.db"),
+    )
+    prompt = agent._build_system_prompt()
+    assert "português do Brasil" in prompt
+    assert "Antônio" in prompt
+    assert "AGENDA" in prompt
+    assert "Today is" not in prompt
+
+
+def test_english_prompt_unchanged_by_default(tmp_path):
+    from openjarvis.agents.morning_digest import MorningDigestAgent
+
+    agent = MorningDigestAgent(
+        MagicMock(),
+        "test-model",
+        tools=[],
+        digest_store_path=str(tmp_path / "digest.db"),
+    )
+    assert "Today is" in agent._build_system_prompt()

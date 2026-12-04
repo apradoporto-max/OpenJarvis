@@ -1,0 +1,48 @@
+# Briefing matinal em português para PC modesto (8 GB de RAM, sem placa de vídeo).
+# Tudo roda localmente: Ollama (modelo pequeno), Kokoro (voz) e faster-whisper (escuta).
+# Copie para ~/.openjarvis/config.toml
+#
+# Passo a passo:
+#   1. Instale o Ollama e rode:  ollama pull qwen3.5:2b   (ou outro modelo de 1 a 2B)
+#   2. jarvis connect gdrive     (um login cobre Gmail e Google Agenda)
+#   3. jarvis digest --fresh --text-only    (teste sem áudio)
+#   4. jarvis digest --fresh                (com voz)
+
+[engine]
+default = "ollama"
+
+[intelligence]
+default_model = "qwen3.5:2b"      # Modelo pequeno: cabe em 8 GB de RAM
+
+[agent]
+default_agent = "simple"
+
+[tools]
+enabled = ["digest_collect", "text_to_speech"]
+
+[speech]
+backend = "faster-whisper"
+model = "base"                    # "tiny" se ficar lento
+language = "pt"
+device = "cpu"
+compute_type = "int8"             # float16 não funciona bem em processador
+tts_backend = "kokoro"            # voz local e grátis
+voice_id = "pm_alex"              # voz masculina do português do Brasil
+
+[digest]
+enabled = true
+schedule = "0 7 * * *"            # todo dia às 7h
+timezone = "America/Sao_Paulo"
+persona = "jarvis"                # usa jarvis_pt.md quando language = "pt"
+language = "pt"
+honorific = "Antônio"
+tts_backend = "kokoro"
+voice_id = "pm_alex"
+voice_speed = 1.0
+sections = ["messages", "calendar"]   # poucas seções para o modelo pequeno
+
+[digest.messages]
+sources = ["gmail"]
+
+[digest.calendar]
+sources = ["gcalendar"]
