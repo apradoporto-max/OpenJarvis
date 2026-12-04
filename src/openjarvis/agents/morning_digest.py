@@ -65,9 +65,12 @@ def _is_portuguese(language: str) -> bool:
 
 def _load_persona(persona_name: str) -> str:
     """Load a persona prompt file by name."""
+    repo_root = Path(__file__).resolve().parents[3]
     search_paths = [
         Path("configs/openjarvis/prompts/personas") / f"{persona_name}.md",
         get_config_dir() / "prompts" / "personas" / f"{persona_name}.md",
+        # Source checkout: still found when jarvis is run from another folder.
+        repo_root / "configs/openjarvis/prompts/personas" / f"{persona_name}.md",
     ]
     for p in search_paths:
         if p.exists():
@@ -179,6 +182,26 @@ class MorningDigestAgent(ToolUsingAgent):
             "- LIMITE RÍGIDO: 200 palavras. Seja conciso."
         )
 
+    def _build_user_prompt(self, collected_data: str) -> str:
+        """User turn carrying the collected data, in the briefing language."""
+        if _is_portuguese(getattr(self, "_language", "en")):
+            return (
+                "Os dados coletados abaixo são a única evidência factual do "
+                f"briefing:\n\n<collected_data>\n{collected_data}\n"
+                "</collected_data>\n\nUse somente as seções configuradas. Omita "
+                "dados e fontes ausentes. Não acrescente contexto pessoal nem "
+                "atividades. Use o tratamento no máximo três vezes e mantenha o "
+                "briefing abaixo de 200 palavras, em português do Brasil."
+            )
+        return (
+            "The following collected data is the only factual evidence for "
+            f"the briefing:\n\n<collected_data>\n{collected_data}\n"
+            "</collected_data>\n\nUse configured sections only. Omit missing "
+            "data and sources. Do not add personal context or activities. "
+            "Use the honorific no more than three times and keep the "
+            "briefing under 200 words."
+        )
+
     def _resolve_sources(self) -> List[str]:
         """Get the list of connector IDs to query."""
         default_source_map = {
@@ -224,17 +247,7 @@ class MorningDigestAgent(ToolUsingAgent):
         system_prompt = self._build_system_prompt()
         messages = [
             Message(role=Role.SYSTEM, content=system_prompt),
-            Message(
-                role=Role.USER,
-                content=(
-                    "The following collected data is the only factual evidence for "
-                    f"the briefing:\n\n<collected_data>\n{collected_data}\n"
-                    "</collected_data>\n\nUse configured sections only. Omit missing "
-                    "data and sources. Do not add personal context or activities. "
-                    "Use the honorific no more than three times and keep the "
-                    "briefing under 200 words."
-                ),
-            ),
+            Message(role=Role.USER, content=self._build_user_prompt(collected_data)),
         ]
 
         result = self._generate(messages)
