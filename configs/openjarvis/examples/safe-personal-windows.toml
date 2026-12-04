@@ -1,0 +1,42 @@
+# Configuração segura para uso pessoal (exemplo, pensada para Windows)
+# Copie para %USERPROFILE%\.openjarvis\config.toml e ajuste SEU_USUARIO.
+#
+# Ideia: o assistente só enxerga uma pasta (JarvisWorkspace), o shell fica
+# desligado, o servidor só escuta neste computador e permissões são
+# "negar por padrão". Veja docs/user-guide/safe-personal-setup.md.
+
+[engine]
+default = "ollama"
+
+[intelligence]
+default_model = "qwen3.5:9b"
+
+[agent]
+default_agent = "simple"
+
+[server]
+host = "127.0.0.1"          # nunca 0.0.0.0 num PC pessoal
+
+[security]
+profile = "shared"          # capacidades "negar por padrão" + servidor local
+mode = "block"              # bloqueia (não só mascara) segredos e PII
+scan_input = true
+scan_output = true
+secret_scanner = true
+pii_scanner = true
+ssrf_protection = true
+rate_limit_enabled = true
+local_engine_bypass = false
+local_tool_bypass = false
+# file_read/file_write só funcionam dentro desta pasta (vazio = tudo liberado!)
+allowed_dirs = ['C:\Users\SEU_USUARIO\JarvisWorkspace']
+
+[security.capabilities]
+enabled = true
+default_deny = true
+# Concede só o necessário; veja o arquivo de política ao lado.
+policy_path = 'C:\Users\SEU_USUARIO\.openjarvis\capabilities.json'
+
+[tools]
+# shell_exec fica DE FORA de propósito. Ligue só dentro de WSL2/Docker/Sandbox.
+enabled = ["web_search", "file_read", "calculator", "think"]

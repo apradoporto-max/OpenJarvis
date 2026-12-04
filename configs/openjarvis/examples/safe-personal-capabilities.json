@@ -1,0 +1,14 @@
+{
+  "agents": [
+    {
+      "agent_id": "_default",
+      "grants": [
+        { "capability": "file:read", "pattern": "*" },
+        { "capability": "network:fetch", "pattern": "*" },
+        { "capability": "tool:invoke", "pattern": "*" },
+        { "capability": "memory:read", "pattern": "*" }
+      ],
+      "deny": ["code:execute", "system:admin", "channel:send", "schedule:create", "file:write"]
+    }
+  ]
+}
