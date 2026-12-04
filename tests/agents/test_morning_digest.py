@@ -113,3 +113,34 @@ def test_english_prompt_unchanged_by_default(tmp_path):
         digest_store_path=str(tmp_path / "digest.db"),
     )
     assert "Today is" in agent._build_system_prompt()
+
+
+def test_portuguese_user_prompt_and_persona_found_from_other_folder(
+    tmp_path, monkeypatch
+):
+    from openjarvis.agents.morning_digest import MorningDigestAgent
+
+    monkeypatch.chdir(tmp_path)  # fora do repositório
+    mock_engine = MagicMock()
+    mock_engine.generate.return_value = {
+        "content": "Bom dia, Antônio.",
+        "finish_reason": "stop",
+        "usage": {},
+    }
+    agent = MorningDigestAgent(
+        mock_engine,
+        "test-model",
+        tools=[],
+        language="pt",
+        honorific="Antônio",
+        sections=["messages"],
+        digest_store_path=str(tmp_path / "digest.db"),
+    )
+    collect = ToolResult(tool_name="digest_collect", content="x", success=True)
+    tts = ToolResult(tool_name="text_to_speech", content="", success=False)
+    with patch.object(agent._executor, "execute", side_effect=[collect, tts]):
+        agent.run("Gerar briefing")
+    system, user = (m.content for m in mock_engine.generate.call_args.args[0][:2])
+    assert "Você é o Jarvis" in system
+    assert "português do Brasil" in user
+    assert "Use configured" not in user
